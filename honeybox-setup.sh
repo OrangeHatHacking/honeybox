@@ -18,6 +18,10 @@ info() { echo ":: $*"; }
 
 [[ $(id -u) -eq 0 ]] || die "must run as root"
 
+read -rsp "wifi password (8+ chars): " WPA_PASS
+echo
+[[ ${#WPA_PASS} -ge 8 ]] || die "password must be at least 8 characters"
+
 # packages
 info "installing packages"
 export DEBIAN_FRONTEND=noninteractive
@@ -95,7 +99,10 @@ wmm_enabled=0
 macaddr_acl=0
 auth_algs=1
 ignore_broadcast_ssid=0
-wpa=0
+wpa=2
+wpa_passphrase=${WPA_PASS}
+wpa_key_mgmt=WPA-PSK
+wpa_pairwise=CCMP
 ap_isolate=1
 EOF
 
