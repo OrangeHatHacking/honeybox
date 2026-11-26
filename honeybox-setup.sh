@@ -27,7 +27,7 @@ apt-get update -qq
 apt-get install -y -qq hostapd dnsmasq nginx-full iptables-persistent rfkill
 
 # verify sub_filter module is available
-nginx -V 2>&1 | grep -q http_sub_module || die "nginx missing sub_filter module — install nginx-full"
+nginx -V 2>&1 | grep -q http_sub_module || die "install nginx-full for sub_filter module"
 
 # user & directories
 info "creating user and directories"
@@ -36,7 +36,7 @@ mkdir -p "$FILES_DIR"
 chown "${BOX_USER}:${BOX_USER}" "$FILES_DIR"
 chmod 755 "$FILES_DIR"
 
-# stop services before reconfigure
+# stop services we're about to reconfigure
 info "stopping services"
 for svc in hostapd dnsmasq nginx; do
     systemctl stop "$svc" 2>/dev/null || true
@@ -48,7 +48,7 @@ systemctl mask wpa_supplicant 2>/dev/null || true
 
 rfkill unblock wifi 2>/dev/null || true
 
-# tell NetworkManager to leave wlan0 alone
+# tell NetworkManager to leave wlan0 alone 
 if systemctl is-enabled NetworkManager &>/dev/null 2>&1; then
     info "configuring NetworkManager to ignore $IFACE"
     mkdir -p /etc/NetworkManager/conf.d
@@ -59,7 +59,7 @@ EOF
     systemctl reload NetworkManager 2>/dev/null || systemctl restart NetworkManager 2>/dev/null || true
 fi
 
-# if dhcpcd is present , tell it to ignore wlan0
+# if dhcpcd is present, tell it to ignore wlan0
 if [[ -f /etc/dhcpcd.conf ]]; then
     info "telling dhcpcd to ignore $IFACE"
     # remove any old honeybox blocks
@@ -144,8 +144,9 @@ server {
     autoindex_localtime on;
     disable_symlinks on;
 
-    sub_filter '</head>' '<style>*{box-sizing:border-box}body{background:#111;color:#ccc;font-family:"Courier New",monospace;max-width:960px;margin:0 auto;padding:2rem 1rem}h1{color:#f5a623;margin-bottom:0}a{color:#f5a623}a:hover{text-decoration:underline}pre{line-height:1.6}hr{border:none;border-top:1px solid #333}</style></head>';
-    sub_filter '<h1>Index of /</h1>' '<h1>honeybox</h1><p style="color:#666;margin-top:4px">grab what you need</p>';
+    sub_filter '</head>' '<meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{background:#111;color:#ccc;font-family:"Courier New",monospace;max-width:960px;margin:0 auto;padding:2rem 1rem}h1{color:#f5a623;margin-bottom:.5rem;font-size:1.5rem}a{color:#f5a623;text-decoration:none}a:hover{text-decoration:underline}pre{white-space:pre-wrap;word-break:break-all;line-height:2;font-size:.95rem;overflow-x:hidden}hr{border:none;border-top:1px solid #333}</style></head>';
+    sub_filter '<h1>Index of /</h1>' '<h1>honeybox</h1>';
+    sub_filter '<a href="../">../</a>' '';
     sub_filter_once on;
     sub_filter_types text/html;
 
@@ -203,7 +204,7 @@ info "disabling ip forwarding"
 sed -i 's/^net.ipv4.ip_forward=1/net.ipv4.ip_forward=0/' /etc/sysctl.conf 2>/dev/null || true
 sysctl -w net.ipv4.ip_forward=0 >/dev/null
 
-# sys overrides
+# systemd overrides
 info "configuring service overrides"
 
 mkdir -p /etc/systemd/system/hostapd.service.d
@@ -239,14 +240,14 @@ EOF
 
 systemctl daemon-reload
 
-# ====================================
+# enable and start
 info "enabling services"
 systemctl unmask hostapd
 systemctl enable hostapd dnsmasq nginx
 systemctl start hostapd dnsmasq nginx
 
 info ""
-info "Should probably reboot now and see if it works"
+info "reboot to see if it works"
 info "  SSID:  $SSID"
 info "  URL:   http://$HOST"
 info "  files: $FILES_DIR (owned by $BOX_USER)"
